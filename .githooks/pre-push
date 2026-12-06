@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# pr-flow：拦住直接推默认分支，改动一律走分支 + scripts/ship_pr.sh（本机检查 → PR → 合并）。
+# 紧急直推：ALLOW_MAIN_PUSH=1 git push …（事后在 PR/看板里说明原因）。
+base=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##')
+base=${base:-main}
+while read -r _l _ls remote_ref _rs; do
+  if [[ ( $remote_ref == "refs/heads/${base}" || $remote_ref == refs/heads/main || $remote_ref == refs/heads/master ) && ${ALLOW_MAIN_PUSH:-} != 1 ]]; then
+    echo "✋ 不能直接推 ${remote_ref#refs/heads/}。请在分支上提交后运行：scripts/ship_pr.sh" >&2
+    echo "   （它会本机跑检查、开 PR、通过就自动合并）" >&2
+    exit 1
+  fi
+done
+# 链上原有的 pre-push（安装时改名保留的）
+[[ -x "$(dirname "$0")/pre-push.before-pr-flow" ]] && exec "$(dirname "$0")/pre-push.before-pr-flow" "$@" <&0
+exit 0
